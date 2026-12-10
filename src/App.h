@@ -1,9 +1,10 @@
 ﻿// アプリ全体：DxLib の初期化・終了とメインループ。
 // 宣言は recovered/src/App.h に合わせている。
-// まだ無いメンバー（SceneManager scenes_ / Input input_ / SoundBank sound_）は、
-// それぞれのチケット（02_03 入力、02_04 シーン切り替え、音のチケット）で追加する。
+// まだ無いメンバー（SoundBank sound_）は音のチケットで追加する。
 #pragma once
 #include "scene/Scene.h"
+#include "scene/SceneManager.h"
+#include "core/Input.h"
 #include "core/LowResScreen.h"
 
 class App {
@@ -19,6 +20,8 @@ private:
     void WaitNextFrame(long long& next);
 
     GameContext ctx_;
+    SceneManager scenes_;  // ctx_ より後に置く（ctx_ を参照するため）
+    Input input_;
     LowResScreen screen_;
     bool dxInitialized_;
 };

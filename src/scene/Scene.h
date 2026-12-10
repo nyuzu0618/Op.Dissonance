@@ -1,5 +1,4 @@
 ﻿// シーンの共通定義。宣言は recovered/src/scene/Scene.h に合わせている。
-// 02_02 では SceneId と GameContext だけを置く。Scene クラスは 02_04 で追加する。
 #pragma once
 class Input;
 class SceneManager;
@@ -23,4 +22,18 @@ struct GameContext {
     int screenH = 0;           // 内部画面の高さ
     bool quitRequested = false;
     double lastRunTime = 0.0;  // 直前のランの生存時間（リザルト用）
+};
+
+// シーンの基底。切り替えは SceneManager が行う（Enter → Update/Draw … → Exit）。
+class Scene {
+public:
+    explicit Scene(GameContext& ctx) : ctx_(ctx) {}
+    virtual ~Scene() = default;
+    virtual void Enter() {}
+    virtual void Exit() {}
+    virtual void Update(float dt) { (void)dt; }
+    virtual void Draw() {}
+    virtual const wchar_t* Name() const { return L"Scene"; }
+protected:
+    GameContext& ctx_;
 };

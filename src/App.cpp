@@ -6,6 +6,7 @@
 #include <system_error>
 
 #include "core/Config.h"
+#include "core/DebugOverlay.h"
 #include "core/DxInclude.h"
 #include "core/Paths.h"
 #include "core/Text.h"
@@ -21,6 +22,16 @@ struct AppSettings {
     int fontSize = 12;
 };
 AppSettings g_settings;
+
+// デバッグ表示（F1）。復元の App にメンバーが無いため、ここに置く。
+DebugOverlay g_overlay;
+
+// 実行中に変えられる設定を読む（Init と F5 の再読込で使う）。
+void LoadRuntimeSettings(const IniFile& config)
+{
+    g_settings.fps = config.GetInt("system", "fps", 60);
+    g_settings.escQuit = config.GetBool("debug", "esc_quit", true);
+}
 
 // UTF-8（config.ini の文字列）を DxLib に渡すマルチバイト（ANSI コードページ）に変える。
 std::string Utf8ToAnsi(const std::string& s)
@@ -51,8 +62,11 @@ void ShowError(const wchar_t* message)
 }  // namespace
 
 App::App()
-    : dxInitialized_(false)
+    : scenes_(ctx_)
+    , dxInitialized_(false)
 {
+    ctx_.input = &input_;
+    ctx_.scenes = &scenes_;
 }
 
 bool App::Init()
@@ -83,8 +97,7 @@ bool App::Init()
     const int windowH = std::max(1, config.GetInt("window", "height", 1080));
     const bool resizable = config.GetBool("window", "resizable", true);
     g_settings.vsync = config.GetBool("system", "vsync", false);
-    g_settings.fps = config.GetInt("system", "fps", 60);
-    g_settings.escQuit = config.GetBool("debug", "esc_quit", true);
+    LoadRuntimeSettings(config);
     g_settings.fontName = config.GetString("ui", "font_name", "MS Gothic");
     g_settings.fontSize = config.GetInt("ui", "font_size", 12);
     const std::string title = Utf8ToAnsi(config.GetString("title", "window", "Op.Dissonance"));
@@ -118,6 +131,10 @@ bool App::Init()
 
     CreateUiFont();
 
+    input_.ApplyConfig(config);
+    g_overlay.SetVisible(config.GetBool("debug", "overlay_default", false));
+    scenes_.Request(SceneId::Title);  // 最初のフレームの ApplyPending で切り替わる
+
     AppLogAdd("App::Init 完了：ウィンドウ %d x %d、内部画面 %d x %d、fps %d、vsync %d\n",
               windowW, windowH, internalW, internalH, g_settings.fps, g_settings.vsync ? 1 : 0);
     return true;
@@ -131,16 +148,30 @@ void App::Run()
     while (!ctx_.quitRequested && ProcessMessage() == 0) {
         const long long now = GetNowHiPerformanceCount();
         // 長い停止（ウィンドウのドラッグなど）で時間が飛びすぎないように上限を付ける
-        const float dt = std::min(static_cast<float>(now - prev) / 1000000.0f, 0.1f);
+        const float realDt = static_cast<float>(now - prev) / 1000000.0f;
+        const float dt = std::min(realDt, 0.1f);
         prev = now;
-        (void)dt;  // シーンの Update に渡す（02_04）
 
+        g_overlay.BeginFrame(realDt);
+        input_.Update(dt);
         HandleSystemKeys();
 
+        // 前のフレームで Request() された切り替えをここで行う
+        scenes_.ApplyPending();
+        scenes_.Update(dt);
+
+        if (g_overlay.Visible()) {
+            const Vec2 stick = input_.StickRaw();
+            g_overlay.Set(L"input", Text::Format(L"%s  stick(%+.2f, %+.2f)  bits=%08X  move %s",
+                                                 input_.PadConnected() ? L"connected" : L"no pad",
+                                                 stick.x, stick.y, static_cast<unsigned int>(input_.PadBits()),
+                                                 input_.MoveSource()));
+            g_overlay.Set(L"scene", std::wstring(scenes_.CurrentName()));
+        }
+
         screen_.BeginDraw();
-        // 仮の描画（02_04 でシーンの Draw に置き換える）
-        DrawBox(0, 0, screen_.Width(), screen_.Height(), GetColor(64, 64, 64), FALSE);
-        DrawStringToHandle(8, 8, "Op.Dissonance (ESC to quit)", GetColor(255, 255, 255), ctx_.uiFont);
+        scenes_.Draw();
+        g_overlay.Draw(ctx_.uiFont);
 
         int backW = 0;
         int backH = 0;
@@ -169,9 +200,24 @@ void App::Shutdown()
 
 void App::HandleSystemKeys()
 {
-    // 入力クラスは 02_03 で作る。それまでは直接キーを見る。
-    if (g_settings.escQuit && CheckHitKey(KEY_INPUT_ESCAPE) != 0) {
+    if (g_settings.escQuit && input_.KeyPressed(KEY_INPUT_ESCAPE)) {
         ctx_.quitRequested = true;
+    }
+    if (input_.KeyPressed(KEY_INPUT_F1)) {
+        g_overlay.Toggle();
+    }
+    if (input_.KeyPressed(KEY_INPUT_F5)) {
+        // 実行中に変えられる設定（fps・esc_quit・入力）だけ読み直す。ウィンドウ・画面・フォントは再起動が要る。
+        IniFile config;
+        if (config.Load(Paths::ConfigFile())) {
+            LoadRuntimeSettings(config);
+            input_.ApplyConfig(config);
+            g_overlay.Notify(L"config.ini を再読み込みしました", 2.0f);
+            AppLogAdd("config.ini を再読み込みしました\n");
+        } else {
+            g_overlay.Notify(L"config.ini の読み込みに失敗：" + Paths::ConfigFile().wstring(), 4.0f);
+            AppLogAdd("config.ini の読み込みに失敗\n");
+        }
     }
 }
 
