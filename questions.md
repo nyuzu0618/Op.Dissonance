@@ -40,4 +40,28 @@ Claude Code が、今は答えがなくても進められる質問をここに�
 - 質問：文字セットはどうしますか？（日本語の文字列を DxLib に渡す方式）
 - 選択肢：マルチバイト（Shift-JIS 実行文字列。ソースは UTF-8 BOM付き）（おすすめ）/ Unicode（wchar_t、DxLibW）/ UTF-8 実行文字列（SetUseCharCodeFormat で UTF-8 指定）
 - 仮の判断：マルチバイト（DxLib の標準設定で、ヘッダーの Shift-JIS とも衝突しないため）
+- 回答：マルチバイト（Shift-JIS 実行文字列。ソースは UTF-8 BOM付き）
+
+## Q6（チケット：02_02）
+- 質問：GameContext（対象ファイル外の src/scene/Scene.h にある）をどこに置きますか？
+- 選択肢：Scene.h に置く（SceneId と GameContext だけ。Scene は 02_04）（おすすめ）/ App.h に仮置き / チケットを直してから
+- 仮の判断：Scene.h に置く
+- 回答：Scene.h に置く（その場でボタン回答）
+
+## Q7（チケット：02_02）
+- 質問：ウィンドウの大きさを変えたとき、画面はどう追従しますか？
+- 選択肢：DxLib に全体を引き伸ばさせる（SetWindowSizeChangeEnableFlag の FitScreen。縦横比は崩れることがある）（おすすめ）/ 大きさが変わるたびに SetGraphMode し直して整数倍を計算し直す（画像ハンドルの作り直しが要る）/ 大きさを変えられないようにする（resizable を無視）
+- 仮の判断：DxLib に全体を引き伸ばさせる（[window] の大きさの中で整数倍＋黒帯にしてから引き伸ばす）
+- 回答：
+
+## Q8（チケット：02_02）
+- 質問：UI フォントの設定（font_name / font_size）はどのセクションに置きますか？（復元ではセクション名が不明）
+- 選択肢：[ui]（おすすめ）/ [system] / [hud]
+- 仮の判断：[ui]（キーが無ければ MS Gothic・12）
+- 回答：
+
+## Q9（チケット：02_03）
+- 質問：[input] pad_decide / pad_cancel / pad_pause の数字は何を表しますか？（値は 1 / 2 / 8）
+- 選択肢：DxLib のボタン番号 PAD_INPUT_n（1=A、2=B、8=START）（おすすめ）/ ビットのマスクそのもの（1=下、2=左、8=上 になり不自然）/ ビットの位置（1<<n）
+- 仮の判断：ボタン番号 PAD_INPUT_n（マスク = 1 << (n+3)）
 - 回答：

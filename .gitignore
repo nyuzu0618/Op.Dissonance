@@ -28,3 +28,6 @@ Win32/
 
 # Claude のローカル設定
 .claude/settings.local.json
+
+# 実行時のログ
+log/
