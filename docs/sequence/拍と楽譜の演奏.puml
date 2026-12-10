@@ -1,0 +1,49 @@
+@startuml 拍と楽譜の演奏
+' 1フレームの中で、土台BGMの再生位置から拍を出し、楽譜の音を鳴らす流れ（11/22 の実装から復元）
+title 拍と楽譜の演奏（1フレーム）
+
+participant InGameScene
+participant BeatClock
+participant BeatEvents
+participant ScorePlayer
+participant SoundBank
+participant ScoreView
+
+InGameScene -> BeatClock : Update()
+note right of BeatClock
+  土台BGMの再生位置（ms）から
+  現在のマス番号を計算する。
+  フレーム数は使わない。
+  飛んだマスは NewSlots() に
+  まとめて入る（追いつき）。
+end note
+
+InGameScene -> BeatEvents : Dispatch(beatClock)
+loop NewSlots() の各マス
+  BeatEvents -> BeatEvents : Fire(Slot)
+  alt 表拍（1・5・9・13）
+    BeatEvents -> BeatEvents : Fire(OnBeat)
+  else 裏拍（3・7・11・15）
+    BeatEvents -> BeatEvents : Fire(OffBeat)
+  end
+  opt 小節頭
+    BeatEvents -> BeatEvents : Fire(BarHead)
+  end
+  BeatEvents -> ScorePlayer : OnSlot(BeatEvent)
+  opt 小節頭で予約中の楽譜がある
+    ScorePlayer -> ScorePlayer : 予約した楽譜に差し替え
+  end
+  ScorePlayer -> ScorePlayer : NotesStartingAt(マス)
+  alt 遅れ(lateMs) <= skip_sound_late_ms
+    ScorePlayer -> SoundBank : PlayNote(音高, オクターブ, 長さ)
+  else 遅れすぎ
+    ScorePlayer -> ScorePlayer : 鳴らさず skipped を数える
+  end
+end
+
+InGameScene -> ScoreView : Update / Draw(scorePlayer, beatClock, events)
+note right of ScoreView
+  再生位置のマス・鳴った音の光り・
+  拍での脈打ちを描く
+end note
+@enduml

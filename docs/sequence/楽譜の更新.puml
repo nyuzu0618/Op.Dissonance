@@ -1,0 +1,33 @@
+@startuml 楽譜の更新
+' 音符を置く／動かすときの流れ（11/22 はデバッグキー 1・2 から。区分09 でレベルアップUIにつなぐ）
+title 楽譜の更新（置く・動かす）
+
+actor 人
+participant InGameScene
+participant ScoreRules
+participant Score
+participant ScorePlayer
+
+人 -> InGameScene : 置く（音高・長さを選ぶ）
+InGameScene -> ScoreRules : CheckPlaceAllSlots(score, rules, lane, bar, 音高, 長さ)
+ScoreRules --> InGameScene : 16マス分の PlaceCheck（置ける／理由）
+人 -> InGameScene : マスを選ぶ
+InGameScene -> ScoreRules : Place(score, rules, ...)
+alt Ok
+  ScoreRules -> Score : AddNoteRaw(...)
+else Stack（同じ音符・同じマス）
+  ScoreRules -> Score : SetStackRaw(id, 重ね数+1)
+else それ以外
+  ScoreRules --> InGameScene : 置けない理由（PlaceResult）
+end
+
+人 -> InGameScene : 動かす（音符とマスを選ぶ）
+InGameScene -> ScoreRules : CheckMoveAllSlots / Move(...)
+ScoreRules -> Score : MoveNoteRaw(...) または 重ね先へ統合
+
+InGameScene -> ScorePlayer : ScheduleScore(新しい楽譜)
+note right of ScorePlayer
+  差し替えは次の小節頭から
+  （「次の小節で楽譜を更新」）
+end note
+@enduml

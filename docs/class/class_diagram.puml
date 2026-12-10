@@ -1,0 +1,757 @@
+@startuml class_diagram
+' Op.Dissonance クラス図
+' 2026-12-10：11/22 ビルドの pdb から復元した構成（区分02〜06 の対象）。
+' 区分07 以降（敵・技・レベルアップ・パターン・ボス）は、その区分のチケットを作るときに追記する。
+' メンバーの詳細（private を含む全項目とオフセット）は recovered/src/**/*.h にある。
+
+title Op.Dissonance クラス図（11/22 時点の復元）
+set namespaceSeparator none
+hide empty members
+skinparam classAttributeIconSize 0
+
+package core {
+  class IniFile {
+    + bool Load(const std::filesystem::path&)
+    + void Clear()
+    + bool Has(const std::string&, const std::string&) const
+    + std::string GetString(const std::string&, const std::string&, const std::string&) const
+    + int GetInt(const std::string&, const std::string&, int) const
+    + float GetFloat(const std::string&, const std::string&, float) const
+    + bool GetBool(const std::string&, const std::string&, bool) const
+    + const std::filesystem::path& Path() const
+    + const std::string& LastError() const
+    - std::map<std::string,std::map<std::string,std::string>> data_
+    - std::filesystem::path path_
+    - std::string error_
+  }
+  class CsvTable {
+    + bool Load(const std::filesystem::path&)
+    + int RowCount() const
+    + int ColumnCount() const
+    + const std::vector<std::string>& Header() const
+    + int ColumnIndex(const std::string&) const
+    + const std::string& Get(int, const std::string&) const
+    + const std::string& Get(int, int) const
+    + int GetInt(int, const std::string&, int) const
+    + float GetFloat(int, const std::string&, float) const
+    + bool GetBool(int, const std::string&, bool) const
+    + const std::filesystem::path& Path() const
+    + const std::string& LastError() const
+    - std::vector<std::string> header_
+    - std::vector<std::vector<std::string>> rows_
+    - std::filesystem::path path_
+    - std::string error_
+  }
+  class DebugOverlay {
+    + void BeginFrame(float)
+    + void Draw(int) const
+    + void SetVisible(bool)
+    + void Toggle()
+    + bool Visible() const
+    + void Set(const std::wstring&, bool)
+    + void Set(const std::wstring&, double)
+    + void Set(const std::wstring&, float)
+    + void Set(const std::wstring&, int)
+    + void Set(const std::wstring&, const std::wstring&)
+    + void Notify(const std::wstring&, float)
+    + float Fps() const
+    + double RealElapsed() const
+    - bool visible_
+    - float fps_
+    - int frameCount_
+    - float fpsTimer_
+    - double realElapsed_
+    - std::vector<std::pair<std::wstring,std::wstring>> entries_
+    - std::wstring notice_
+    - float noticeTime_
+  }
+  class GameClock {
+    + void Reset()
+    + void Tick(float)
+    + double Time() const
+    + float Delta() const
+    + void SetPaused(bool)
+    + bool Paused() const
+    + void SetScale(float)
+    + float Scale() const
+    + void Skip(double)
+    + void JumpTo(double)
+    - double time_
+    - float delta_
+    - float scale_
+    - bool paused_
+  }
+  class Vec2 <<struct>> {
+    + float x
+    + float y
+  }
+  enum Action {
+    Decide
+    Cancel
+    Up
+    Down
+    Left
+    Right
+    Pause
+    Count
+  }
+  class Input {
+    + void ApplyConfig(const IniFile&)
+    + void Update(float)
+    + bool Pressed(Action) const
+    + bool Held(Action) const
+    + bool Released(Action) const
+    + bool Repeat(Action) const
+    + Vec2 Move() const
+    + bool KeyPressed(int) const
+    + bool KeyHeld(int) const
+    + bool PadConnected() const
+    + Vec2 StickRaw() const
+    + int PadBits() const
+    + const wchar_t* MoveSource() const
+    - static const int kActionCount
+    - char keys_[256]
+    - char prevKeys_[256]
+    - int pad_
+    - bool padConnected_
+    - Vec2 stick_
+    - Vec2 move_
+    - const wchar_t* moveSource_
+    - std::array<bool,7> now_
+    - std::array<bool,7> prev_
+    - std::array<bool,7> repeat_
+    - std::array<float,7> holdTime_
+    - std::array<float,7> nextRepeat_
+    - float stickDeadzone_
+    - float repeatDelay_
+    - float repeatInterval_
+    - int padDecideBit_
+    - int padCancelBit_
+    - int padPauseBit_
+  }
+  class LowResScreen {
+    + bool Create(int, int)
+    + void Release()
+    + void BeginDraw()
+    + void Present(int, int)
+    + int Width() const
+    + int Height() const
+    + int Handle() const
+    + int Scale() const
+    + int OffsetX() const
+    + int OffsetY() const
+    - int handle_
+    - int width_
+    - int height_
+    - int scale_
+    - int offsetX_
+    - int offsetY_
+  }
+}
+
+package scene {
+  class CollectionScene {
+    + void Update(float)
+    + void Draw()
+    + const wchar_t* Name() const
+  }
+  class InGameScene {
+    + void Enter()
+    + void Exit()
+    + void Update(float)
+    + void Draw()
+    + const wchar_t* Name() const
+    - GameClock clock_
+    - BeatClock beat_
+    - BeatEvents events_
+    - ScorePlayer scorePlayer_
+    - ScoreView view_
+    - ScoreRuleSettings rules_
+    - QuarterCamera camera_
+    - Stage stage_
+    - SpriteBatch batch_
+    - SpriteSheet playerSheet_
+    - Player player_
+    - Hud hud_
+    - bool showcase_
+    - float showcaseTime_
+    - int onBeatCount_
+    - int offBeatCount_
+    - int barHeadCount_
+    - double lastLateMs_
+    - double maxLateMs_
+    - bool lagTest_
+    - std::mt19937 rng_
+    - int testPassed_
+    - int testFailed_
+  }
+  class ResultScene {
+    + void Update(float)
+    + void Draw()
+    + const wchar_t* Name() const
+  }
+  class Input {
+    - None = 0,
+    - Title = 1,
+    - InGame = 2,
+    - Result = 3,
+    - Collection = 4,
+  }
+  class GameContext <<struct>> {
+    + Input* input
+    + SceneManager* scenes
+    + SoundBank* sound
+    + int uiFont
+    + int screenW
+    + int screenH
+    + bool quitRequested
+    + double lastRunTime
+  }
+  class Scene {
+    + Scene(GameContext&)
+    + ~Scene()
+    + void Enter()
+    + void Exit()
+    + void Update(float)
+    + void Draw()
+    + const wchar_t* Name() const
+    # GameContext& ctx_
+  }
+  class SceneManager {
+    + SceneManager(GameContext&)
+    + void Request(SceneId)
+    + void ApplyPending()
+    + void Update(float)
+    + void Draw()
+    + SceneId CurrentId() const
+    + const wchar_t* CurrentName() const
+    - GameContext& ctx_
+    - std::unique_ptr<Scene> current_
+    - SceneId currentId_
+    - SceneId pending_
+  }
+  class TitleScene {
+    + void Update(float)
+    + void Draw()
+    + const wchar_t* Name() const
+    - int cursor_
+    - float time_
+  }
+}
+
+package audio {
+  class BeatClock {
+    + void Configure(const BeatTiming&, double)
+    + void Start(int)
+    + void Stop()
+    + void SetPaused(bool)
+    + bool Paused() const
+    + bool Running() const
+    + void Update()
+    + const BeatTiming& Timing() const
+    + double SongMs() const
+    + long long RawPosMs() const
+    + double BgmLengthMs() const
+    + long long LoopCount() const
+    + long long CurrentSlot() const
+    + int SlotInBar() const
+    + long long Bar() const
+    + double SlotStartMs(long long) const
+    + const std::vector<long long>& NewSlots() const
+    + int MaxCatchUp() const
+    + double LastPosStepMs() const
+    + void ResetStats()
+    - BeatTiming timing_
+    - double offsetMs_
+    - int bgm_
+    - bool running_
+    - bool paused_
+    - double bgmLengthMs_
+    - long long rawPosMs_
+    - long long prevRawMs_
+    - long long prevRealUs_
+    - double songMs_
+    - long long loopCount_
+    - long long currentSlot_
+    - long long lastEmittedSlot_
+    - std::vector<long long> newSlots_
+    - int maxCatchUp_
+    - double lastStepMs_
+  }
+  class BeatClock {
+    + void Configure(const IniFile&, const BeatTiming&)
+    + int Subscribe(BeatEventType, std::function<void(const BeatEvent&)>)
+    + void Unsubscribe(int)
+    + void Clear()
+    + void Dispatch(const BeatClock&)
+    + bool IsOnBeat(int) const
+    + bool IsOffBeat(int) const
+    - std::vector<BeatEvents::Entry> entries_
+    - int nextId_
+    - bool dispatching_
+    - std::vector<bool> onBeat_
+    - std::vector<bool> offBeat_
+  }
+  class BeatTiming <<struct>> {
+    + int SlotsPerBar() const
+    + double SlotMs() const
+    + double BarMs() const
+    + double LoopMs() const
+    + static BeatTiming FromConfig(const IniFile&)
+    + double bpm
+    + int slotsPerBeat
+    + int beatsPerBar
+    + int barsPerLoop
+  }
+  enum BeatEventType {
+    Slot
+    OnBeat
+    OffBeat
+    BarHead
+    Count
+  }
+  class BeatEvent <<struct>> {
+    + int SlotNo() const
+    + BeatEventType type
+    + long long globalSlot
+    + long long bar
+    + int slot
+    + double slotStartMs
+    + double lateMs
+    + bool catchUp
+  }
+  class SoundBank {
+    + bool Load(const BeatTiming&)
+    + void Release()
+    + void ApplyVolume()
+    + int BgmHandle() const
+    + int LengthCount() const
+    + int LengthSlots(int) const
+    + int LengthIndexFromSlots(int) const
+    + bool PlayNote(int, int, int) const
+    + static const wchar_t* DegreeName(int)
+    + std::string NoteName(int, int) const
+    + const std::wstring& Summary() const
+    + static const int kDegrees
+    + static const int kOctaves
+    - int bgm_
+    - std::vector<int> notes_
+    - std::vector<int> lengthSlots_
+    - int baseMidi_
+    - std::wstring summary_
+  }
+  enum Wave {
+    Sine
+    Triangle
+    Square
+    Saw
+  }
+  class BgmParams <<struct>> {
+    + double slotSec
+    + int slotsPerBar
+    + int bars
+    + std::string kick
+    + std::string snare
+    + std::string hat
+    + float kickVolume
+    + float snareVolume
+    + float hatVolume
+    + std::vector<double> droneMidi
+    + Synth::Wave droneWave
+    + float droneVolume
+    + float masterGain
+  }
+  class NoteParams <<struct>> {
+    + Synth::Wave wave
+    + float volume
+    + float attackMs
+    + float decayMs
+    + float sustain
+    + float releaseMs
+  }
+  class TestScorePlayer {
+    + bool Load(const std::string&, const SoundBank&)
+    + void Attach(BeatEvents&, const SoundBank&, double)
+    + void Detach(BeatEvents&)
+    + int NoteCount() const
+    + int Bars() const
+    + const std::wstring& LastPlayed() const
+    + int SkippedCount() const
+    + double MaxLateMs() const
+    + void ResetStats()
+    - std::vector<TestScorePlayer::Note> notes_
+    - int bars_
+    - int subscription_
+    - std::wstring lastPlayed_
+    - int skipped_
+    - double maxLateMs_
+  }
+}
+
+package score {
+  class ScoreNote <<struct>> {
+    + bool SameKind(int, int) const
+    + int id
+    + int pitch
+    + int length
+    + int start
+    + int stack
+  }
+  class ScoreBar <<struct>> {
+    + std::vector<ScoreNote> notes
+  }
+  class ScoreLane <<struct>> {
+    + std::vector<ScoreBar> bars
+  }
+  class SoundingNote <<struct>> {
+    + const ScoreNote* note
+    + int bar
+    + int offset
+  }
+  class NoteLocation <<struct>> {
+    + int lane
+    + int bar
+    + int index
+  }
+  class Score {
+    + void Reset(int, int, int)
+    + void ClearNotes()
+    + int LaneCount() const
+    + int BarCount() const
+    + int SlotsPerBar() const
+    + int LoopSlots() const
+    + bool ValidLane(int) const
+    + bool ValidBar(int) const
+    + bool ValidSlot(int) const
+    + const ScoreBar& Bar(int, int) const
+    + int NoteCount(int) const
+    + int NoteCount() const
+    + int CoverOffset(int, const ScoreNote&, int, int) const
+    + void Advance(int, int, int, int&, int&) const
+    + std::vector<ScoreNote const *> NotesStartingAt(int, int, int) const
+    + std::vector<SoundingNote> NotesSoundingAt(int, int, int) const
+    + ScoreNote* Find(int, NoteLocation*)
+    + const ScoreNote* Find(int, NoteLocation*) const
+    + std::vector<int> NoteIds(int) const
+    + int AddNoteRaw(int, int, int, int, int, int)
+    + bool RemoveNoteRaw(int)
+    + bool MoveNoteRaw(int, int, int)
+    + bool SetStackRaw(int, int)
+    + unsigned Revision() const
+    + static const wchar_t* PitchName(int)
+    + static int ParsePitch(const std::wstring&)
+    + static const int kPitches
+    - std::vector<ScoreLane> lanes_
+    - int slotsPerBar_
+    - int nextId_
+    - unsigned revision_
+  }
+  class ScorePlayer {
+    + void Attach(BeatEvents&, const SoundBank&, double)
+    + void Detach(BeatEvents&)
+    + void SetScore(const Score&)
+    + void ScheduleScore(const Score&)
+    + bool HasPending() const
+    + const Score* Pending() const
+    + const Score& Current() const
+    + int PlayingBar() const
+    + double LastStartMs(int) const
+    + const std::wstring& LastPlayed() const
+    + int SkippedCount() const
+    + int PlayedCount() const
+    + int SwapCount() const
+    + double MaxLateMs() const
+    + void ResetStats()
+    - Score current_
+    - std::optional<Score> pending_
+    - const SoundBank* bank_
+    - double skipSoundLateMs_
+    - int subscription_
+    - int playingBar_
+    - std::unordered_map<int,double> lastStartMs_
+    - std::wstring lastPlayed_
+    - int skipped_
+    - int played_
+    - int swaps_
+    - double maxLateMs_
+  }
+  class ScoreRuleSettings <<struct>> {
+    + static ScoreRuleSettings FromConfig(const IniFile&)
+    + std::vector<int> lengths
+    + int chordLimit
+    + bool chordCountsSustain
+    + bool stackCountsForChord
+    + int maxStack
+    + bool allowCrossBar
+    + bool moveCanMerge
+  }
+  enum PlaceResult {
+    Ok
+    Stack
+    SameSlot
+    NotFound
+    BadNote
+    OutOfRange
+    CrossBarEnd
+    PitchOccupied
+    ChordLimit
+    StackLimit
+    NoMerge
+  }
+  class PlaceCheck <<struct>> {
+    + bool Allowed() const
+    + PlaceResult result
+    + int bar
+    + int slot
+    + int otherId
+    + int voices
+  }
+  class Result <<struct>> {
+    + int passed
+    + int failed
+    + std::vector<std::wstring> lines
+  }
+  class ScoreView {
+    + void Configure(const IniFile&)
+    + void Release()
+    + void Pulse(float)
+    + void Update(float)
+    + void Draw(const ScorePlayer&, const BeatClock&, const BeatEvents&, int, int, int)
+    + int X() const
+    + int Y() const
+    + int Width() const
+    + int Height() const
+    - int lane_
+    - int cellW_
+    - int cellH_
+    - int gap_
+    - int beatGap_
+    - int pad_
+    - int labelW_
+    - int labelGap_
+    - int marginBottom_
+    - int offsetX_
+    - float flashMs_
+    - float flashAmount_
+    - float soundingAmount_
+    - float idleDim_
+    - int pulsePx_
+    - float pulseDecay_
+    - std::array<ScoreView::Rgb,7> colors_
+    - ScoreView::Rgb panel_
+    - ScoreView::Rgb border_
+    - ScoreView::Rgb cell_
+    - ScoreView::Rgb beatCell_
+    - ScoreView::Rgb curCell_
+    - int slots_
+    - int slotsPerBeat_
+    - int x_
+    - int y_
+    - int w_
+    - int h_
+    - int gx_
+    - int gy_
+    - int gridW_
+    - int gridH_
+  }
+}
+
+package world {
+  class Rgb <<struct>> {
+    + int r
+    + int g
+    + int b
+  }
+  class QuarterCamera {
+    + void Configure(const IniFile&)
+    + void SnapTo(float, float)
+    + void Follow(float, float, float)
+    + void Apply(int, int) const
+    + VECTOR Position() const
+    + VECTOR Target() const
+    + float YawRad() const
+    + void ScreenToWorldDir(float, float, float&, float&) const
+    + void WorldToScreenDir(float, float, float&, float&) const
+    - float pitch_
+    - float yaw_
+    - float distance_
+    - float fov_
+    - float near_
+    - float far_
+    - float targetHeight_
+    - float followRate_
+    - bool ortho_
+    - float orthoSize_
+    - float tx_
+    - float tz_
+  }
+  class SpriteBatch {
+    + void Configure(const IniFile&)
+    + void Begin(const VECTOR&)
+    + void Add(const SpriteSheet&, const VECTOR&, int, int, int, COLOR_U8)
+    + void Flush()
+    + int LastCount() const
+    + int LastDrawCalls() const
+    - std::vector<SpriteBatch::Group> groups_
+    - int used_
+    - VECTOR camPos_
+    - int count_
+    - int lastCount_
+    - int lastCalls_
+    - float depthBias_
+    - int alphaRef_
+    - float pixelOffset_
+  }
+  class SpriteSheet <<struct>> {
+    + bool Valid() const
+    + void Release()
+    + int handle
+    + int texW
+    + int texH
+    + int cellW
+    + int cellH
+    + int cols
+    + int rows
+    + int anchorX
+    + int anchorY
+  }
+  class Stage {
+    + void Configure(const IniFile&)
+    + bool LoadArt(const IniFile&)
+    + void Release()
+    + void Pulse(float)
+    + void Update(float)
+    + bool Clamp(float&, float&, float) const
+    + void Draw(float, float)
+    + float HalfWidth() const
+    + float HalfDepth() const
+    + float PulseLevel() const
+    - int tilesX_
+    - int tilesZ_
+    - float tileSize_
+    - float halfW_
+    - float halfD_
+    - ArtUtil::Rgb colorA_
+    - ArtUtil::Rgb colorB_
+    - ArtUtil::Rgb wallColor_
+    - ArtUtil::Rgb wallTop_
+    - float baseBright_
+    - float pulseAmount_
+    - float pulseDecay_
+    - float pulseRadius_
+    - float wallHeight_
+    - float wallThickness_
+    - int wallCulling_
+    - int tile_
+    - float pulse_
+    - std::vector<VERTEX3D> verts_
+  }
+}
+
+package game {
+  class Hud {
+    + void Configure(const IniFile&)
+    + void Update(int, int, float)
+    + void Draw(int, int, int) const
+    - int x_
+    - int y_
+    - int w_
+    - int h_
+    - bool showNumber_
+    - float trailSpeed_
+    - ArtUtil::Rgb colFrame_
+    - ArtUtil::Rgb colBack_
+    - ArtUtil::Rgb colFill_
+    - ArtUtil::Rgb colLow_
+    - ArtUtil::Rgb colTrail_
+    - float lowRatio_
+    - float trail_
+  }
+  class Player {
+    + void Configure(const IniFile&)
+    + void Reset(float, float)
+    + void Update(const Vec2&, const QuarterCamera&, const Stage&, float)
+    + void Pulse(float)
+    + void Draw(SpriteBatch&, const SpriteSheet&) const
+    + void Damage(int)
+    + void HealFull()
+    + float X() const
+    + float Z() const
+    + int Dir() const
+    + int Frame() const
+    + bool Moving() const
+    + float Speed() const
+    + int Hp() const
+    + int MaxHp() const
+    + float Radius() const
+    - float speed_
+    - float radius_
+    - int maxHp_
+    - float walkFrameSec_
+    - float minMove_
+    - int pulsePx_
+    - float pulseDecay_
+    - float x_
+    - float z_
+    - int hp_
+    - int dir_
+    - int frame_
+    - float frameTimer_
+    - bool moving_
+    - float lastSpeed_
+    - float pulse_
+  }
+}
+
+package app {
+  class App {
+    + App()
+    + bool Init()
+    + void Run()
+    + void Shutdown()
+    - GameContext ctx_
+    - SceneManager scenes_
+    - Input input_
+    - LowResScreen screen_
+    - SoundBank sound_
+    - bool dxInitialized_
+  }
+}
+
+' 継承
+Scene <|-- TitleScene
+Scene <|-- InGameScene
+Scene <|-- ResultScene
+Scene <|-- CollectionScene
+
+' 所有
+App *-- GameContext
+App *-- SceneManager
+App *-- Input
+App *-- LowResScreen
+App *-- SoundBank
+SceneManager o-- Scene : current_
+InGameScene *-- GameClock
+InGameScene *-- BeatClock
+InGameScene *-- BeatEvents
+InGameScene *-- ScorePlayer
+InGameScene *-- ScoreView
+InGameScene *-- ScoreRuleSettings
+InGameScene *-- QuarterCamera
+InGameScene *-- Stage
+InGameScene *-- SpriteBatch
+InGameScene *-- SpriteSheet
+InGameScene *-- Player
+InGameScene *-- Hud
+ScorePlayer *-- Score
+Score *-- ScoreLane
+ScoreLane *-- ScoreBar
+ScoreBar *-- ScoreNote
+BeatClock *-- BeatTiming
+BeatEvents ..> BeatEvent : 発行
+ScorePlayer ..> BeatEvents : Subscribe(Slot)
+ScorePlayer ..> SoundBank : PlayNote
+ScoreView ..> ScorePlayer
+PlaceCheck *-- PlaceResult
+
+@enduml
