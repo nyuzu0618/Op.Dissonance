@@ -11,6 +11,7 @@
 #include "core/DxInclude.h"
 #include "core/Paths.h"
 #include "core/Text.h"
+#include "score/ScoreDebug.h"
 
 namespace {
 
@@ -145,6 +146,14 @@ bool App::Init()
 
     AppLogAdd("App::Init 完了：ウィンドウ %d x %d、内部画面 %d x %d、fps %d、vsync %d\n",
               windowW, windowH, internalW, internalH, g_settings.fps, g_settings.vsync ? 1 : 0);
+
+    // 配置ルールのテスト（04_03）。NG があれば通知する。
+    if (config.GetBool("debug", "score_test_on_start", false)) {
+        const ScoreRulesTest::Result result = ScoreDebug::RunRulesTestToLog();
+        if (result.failed > 0) {
+            g_overlay.Notify(Text::Format(L"配置ルールのテストで %d 件 NG（Log.txt）", result.failed), 6.0f);
+        }
+    }
     return true;
 }
 

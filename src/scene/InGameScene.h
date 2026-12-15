@@ -32,6 +32,8 @@ private:
     double lastLateMs_ = 0.0;
     double maxLateMs_ = 0.0;
     bool lagTest_ = false;
+    int testPassed_ = -1;  // 配置ルールのテスト（F9）の OK 数。-1 はまだ流していない
+    int testFailed_ = 0;
 
     // config.ini [debug] から読む値（復元の宣言には無い。SetupBeat で読む）
     float fastForwardScale_ = 4.0f;

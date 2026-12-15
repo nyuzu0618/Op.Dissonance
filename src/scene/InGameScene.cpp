@@ -11,6 +11,7 @@
 #include "core/Input.h"
 #include "core/Paths.h"
 #include "core/Text.h"
+#include "score/ScoreDebug.h"
 #include "scene/SceneManager.h"
 #include "scene/UiDraw.h"
 
@@ -123,6 +124,14 @@ void InGameScene::Update(float dt)
     UpdateDebugTime();
     UpdateLagTest();
 
+    // F9：配置ルールのテストを流し直す（04_03）
+    if (in.KeyPressed(KEY_INPUT_F9)) {
+        const ScoreRulesTest::Result result = ScoreDebug::RunRulesTestToLog();
+        testPassed_ = result.passed;
+        testFailed_ = result.failed;
+        TheDebugOverlay().Notify(Text::Format(L"配置ルールのテスト：%d 件 OK / %d 件 NG（Log.txt）", testPassed_, testFailed_), 4.0f);
+    }
+
     clock_.Tick(dt);
     beat_.Update();
     events_.Dispatch(beat_);
@@ -198,6 +207,8 @@ void InGameScene::SetDebugLines()
                                             g_testPlayer.SkippedCount(), g_testPlayer.NoteCount(),
                                             g_testPlayer.Bars()));
     overlay.Set(L"lag test", lagTest_);
+    overlay.Set(L"rule test", testPassed_ < 0 ? std::wstring(L"F9 で実行")
+                                                : Text::Format(L"OK %d  NG %d", testPassed_, testFailed_));
 }
 
 void InGameScene::Draw()
@@ -210,7 +221,7 @@ void InGameScene::Draw()
         UiDraw::TextCentered(ctx_, ctx_.screenH / 2, L"一時停止", UiDraw::Highlight());
     }
     UiDraw::Text(ctx_, 8, ctx_.screenH - line * 2 - 4,
-                 Text::Format(L"F2 早送り　F3 スキップ　F4 ジャンプ　F6 処理落ち　F7 %dms 停止　F8 拍の統計リセット", stallMs_).c_str(),
+                 Text::Format(L"F2 早送り　F3 スキップ　F4 ジャンプ　F6 処理落ち　F7 %dms 停止　F8 拍の統計リセット　F9 ルールのテスト", stallMs_).c_str(),
                  UiDraw::Gray());
     UiDraw::Text(ctx_, 8, ctx_.screenH - line - 4, L"決定：リザルトへ（仮）　P／START：一時停止", UiDraw::Gray());
 }
