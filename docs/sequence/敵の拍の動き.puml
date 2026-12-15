@@ -1,0 +1,49 @@
+@startuml 敵の拍の動き
+' 区分07：拍で動く敵と、プレイヤーへのダメージの流れ（1フレーム）
+title 敵の拍の動き（1フレーム）
+
+participant InGameScene
+participant Spawner
+participant BeatEvents
+participant EnemyManager
+participant Player
+
+InGameScene -> Spawner : Update(経過時間, dt, player, stage, enemies, rng)
+Spawner -> EnemyManager : Spawn(種類, x, z)
+note right of Spawner
+  プレイヤーのまわりの輪（画面の外）に出す。
+  出る数は時間とともに増える。
+  種類は解禁時刻と重みで選ぶ
+end note
+
+InGameScene -> BeatEvents : Dispatch(beatClock)
+alt 表拍
+  BeatEvents -> EnemyManager : OnBeat
+  EnemyManager -> EnemyManager : 跳ねる敵がプレイヤーへ跳ぶ
+  opt 小節の最後の表拍
+    EnemyManager -> EnemyManager : 突進する敵が光って予告
+  end
+else 裏拍
+  BeatEvents -> EnemyManager : OnOffBeat
+  EnemyManager -> EnemyManager : 射撃する敵が shotEvery 回に1回撃つ
+else 小節頭
+  BeatEvents -> EnemyManager : OnBarHead
+  EnemyManager -> EnemyManager : 予告していた突進する敵が突進を始める
+end
+
+InGameScene -> EnemyManager : Update(dt, player, stage)
+note right of EnemyManager
+  歩く・跳ぶ・突進の移動、弾の移動、
+  敵どうしの押し合い、壁で止める
+end note
+
+InGameScene -> EnemyManager : ContactDamage(player) / ShotDamage(player)
+EnemyManager --> InGameScene : ダメージ量
+InGameScene -> Player : TryDamage(量)
+alt 無敵時間中でない
+  Player -> Player : HP を減らし、無敵時間を始める
+end
+opt HP が 0
+  InGameScene -> InGameScene : 生存時間を記録してリザルトへ
+end
+@enduml

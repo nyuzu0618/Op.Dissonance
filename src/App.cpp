@@ -24,8 +24,8 @@ struct AppSettings {
 };
 AppSettings g_settings;
 
-// デバッグ表示（F1）。復元の App にメンバーが無いため、ここに置く。
-DebugOverlay g_overlay;
+// デバッグ表示（F1）。シーンからも使うので TheDebugOverlay() の1つを共有する（03_04）。
+DebugOverlay& g_overlay = TheDebugOverlay();
 
 // 実行中に変えられる設定を読む（Init と F5 の再読込で使う）。
 void LoadRuntimeSettings(const IniFile& config)

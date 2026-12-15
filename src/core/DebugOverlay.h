@@ -35,3 +35,7 @@ private:
     std::wstring notice_;
     float noticeTime_ = 0.0f;
 };
+
+// アプリ全体で1つのデバッグ表示。App とシーンの両方から使う。
+// 復元の App・GameContext にメンバーが無いため、ここから取る（03_04）。
+DebugOverlay& TheDebugOverlay();

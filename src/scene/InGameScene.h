@@ -1,9 +1,11 @@
 ﻿// インゲーム。宣言は recovered/src/scene/InGameScene.h に合わせている。
-// 区分02 では空の画面：経過時間を数え、決定でリザルトへ（仮）。P／START で一時停止。
-// 拍・楽譜・ワールド・プレイヤーなどのメンバーは区分03 以降で足す。
+// 区分03：土台BGMをループ再生して拍を動かす。デバッグ時間（F2〜F4）と処理落ちテストもここ。
+// 楽譜・ワールド・プレイヤーなどのメンバーは区分04 以降で足す。
 #pragma once
 #include "scene/Scene.h"
 #include "core/GameClock.h"
+#include "audio/BeatClock.h"
+#include "audio/BeatEvents.h"
 
 class InGameScene : public Scene {
 public:
@@ -14,5 +16,27 @@ public:
     void Draw() override;
     const wchar_t* Name() const override;
 private:
+    void UpdateDebugTime();
+    void UpdateLagTest();
+    void SetupBeat();
+    void SetPaused(bool paused);  // GameClock・BeatClock・土台BGM をまとめて止める／動かす
+    void ResetBeatStats();
+    void SetDebugLines();
+
     GameClock clock_;
+    BeatClock beat_;
+    BeatEvents events_;
+    int onBeatCount_ = 0;
+    int offBeatCount_ = 0;
+    int barHeadCount_ = 0;
+    double lastLateMs_ = 0.0;
+    double maxLateMs_ = 0.0;
+    bool lagTest_ = false;
+
+    // config.ini [debug] から読む値（復元の宣言には無い。SetupBeat で読む）
+    float fastForwardScale_ = 4.0f;
+    double skipSeconds_ = 60.0;
+    double jumpTime_ = 540.0;
+    int lagSleepMs_ = 50;
+    int stallMs_ = 700;
 };

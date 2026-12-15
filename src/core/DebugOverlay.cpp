@@ -175,3 +175,9 @@ double DebugOverlay::RealElapsed() const
 {
     return realElapsed_;
 }
+
+DebugOverlay& TheDebugOverlay()
+{
+    static DebugOverlay overlay;
+    return overlay;
+}

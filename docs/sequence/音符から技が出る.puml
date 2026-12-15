@@ -1,0 +1,35 @@
+@startuml 音符から技が出る
+' 区分08：楽譜の音符が鳴った瞬間に技が出る流れ
+title 音符から技が出る
+
+participant BeatEvents
+participant ScorePlayer
+participant SoundBank
+participant InGameScene
+participant SkillSystem
+participant EnemyManager
+
+BeatEvents -> ScorePlayer : OnSlot(マス)
+ScorePlayer -> SoundBank : PlayNote(音高, オクターブ, 長さ)
+ScorePlayer -> InGameScene : noteHandler_(音符, イベント)
+note right of ScorePlayer
+  音を鳴らしたのと同じ瞬間に呼ぶ。
+  遅れすぎて音を鳴らさなかったマスは
+  技も出さない
+end note
+InGameScene -> SkillSystem : Fire(音高, 長さのマス数, 重ね数, 音の長さ秒, player, enemies)
+SkillSystem -> SkillSystem : 音高で技、長さの段階（16分／8分／4分）で型を選ぶ
+SkillSystem -> EnemyManager : FindNearest など（狙う相手を探す）
+SkillSystem -> SkillSystem : SkillEffect を作る
+
+loop 毎フレーム
+  InGameScene -> SkillSystem : Update(dt, player, enemies)
+  SkillSystem -> EnemyManager : DamageOne / DamageCircleOnce / DamageSector / Knockback
+  note right of SkillSystem
+    長い音の技は、音を伸ばしている
+    あいだ（音の長さ秒）出つづける。
+    同じ技の同じ敵には hitIds で
+    二重に当てない（tickMs ごとに当て直す型は除く）
+  end note
+end
+@enduml

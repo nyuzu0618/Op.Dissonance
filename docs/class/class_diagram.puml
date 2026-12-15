@@ -1,10 +1,10 @@
 @startuml class_diagram
 ' Op.Dissonance クラス図
 ' 2026-12-10：11/22 ビルドの pdb から復元した構成（区分02〜06 の対象）。
-' 区分07 以降（敵・技・レベルアップ・パターン・ボス）は、その区分のチケットを作るときに追記する。
+' 区分07 で enemy パッケージと Player の無敵時間、区分08 で skill パッケージを追加。区分09 以降（レベルアップ・パターン・ボス）は、その区分のチケットを作るときに追記する。
 ' メンバーの詳細（private を含む全項目とオフセット）は recovered/src/**/*.h にある。
 
-title Op.Dissonance クラス図（11/22 時点の復元）
+title Op.Dissonance クラス図（11/22 時点の復元＋区分07・08）
 set namespaceSeparator none
 hide empty members
 skinparam classAttributeIconSize 0
@@ -182,6 +182,11 @@ package scene {
     - double maxLateMs_
     - bool lagTest_
     - std::mt19937 rng_
+    ' 区分07 で追加
+    - EnemyManager enemies_
+    - Spawner spawner_
+    ' 区分08 で追加
+    - SkillSystem skills_
     - int testPassed_
     - int testFailed_
   }
@@ -462,6 +467,8 @@ package score {
     + int SwapCount() const
     + double MaxLateMs() const
     + void ResetStats()
+    ' 区分08 で追加：音符が鳴り始めたときに呼ぶ（技の発動に使う）
+    + void SetNoteHandler(std::function<void(const ScoreNote&, const BeatEvent&)>)
     - Score current_
     - std::optional<Score> pending_
     - const SoundBank* bank_
@@ -469,6 +476,8 @@ package score {
     - int subscription_
     - int playingBar_
     - std::unordered_map<int,double> lastStartMs_
+    ' 区分08 で追加
+    - std::function<void(const ScoreNote&, const BeatEvent&)> noteHandler_
     - std::wstring lastPlayed_
     - int skipped_
     - int played_
@@ -684,6 +693,10 @@ package game {
     + int Hp() const
     + int MaxHp() const
     + float Radius() const
+    ' 区分07 で追加
+    + bool Invincible() const
+    ' 区分07 で追加：無敵中でなければ減らして true
+    + bool TryDamage(int)
     - float speed_
     - float radius_
     - int maxHp_
@@ -700,6 +713,190 @@ package game {
     - bool moving_
     - float lastSpeed_
     - float pulse_
+    ' 区分07 で追加（[player] invincible_sec）
+    - float invincibleSec_
+    ' 区分07 で追加
+    - float invincibleTimer_
+  }
+}
+
+package enemy {
+  ' 区分07 で追加（新規設計）
+  enum EnemyType {
+    ' 雑魚：歩いて近づく
+    Walker
+    ' 跳ねる：表拍で前へ跳ぶ
+    Hopper
+    ' 突進：小節頭で突進
+    Charger
+    ' 射撃：裏拍で撃つ
+    Shooter
+    Count
+  }
+  class EnemyDef <<struct>> {
+    + std::string name
+    + std::string spriteSection
+    + int hp
+    + float speed
+    + float radius
+    + int contactDamage
+    + int exp
+    + float scale
+    + float hopDistance
+    + float chargeSpeed
+    + float chargeSec
+    + float keepDistance
+    + int shotEvery
+    + float shotSpeed
+    + int shotDamage
+    + static EnemyDef FromConfig(const IniFile&, const std::string& section)
+  }
+  class Enemy <<struct>> {
+    + int id
+    + EnemyType type
+    + float x
+    + float z
+    + float vx
+    + float vz
+    + int hp
+    + bool alive
+    + int dir
+    + int frame
+    + float frameTimer
+    + float actionTimer
+    + bool telegraph
+    + int beatCounter
+    + float hitFlash
+  }
+  class EnemyShot <<struct>> {
+    + float x
+    + float z
+    + float vx
+    + float vz
+    + float life
+    + int damage
+    + bool alive
+  }
+  class EnemyManager {
+    + bool Configure(const IniFile& enemiesIni)
+    + bool LoadArt(const IniFile& enemiesIni)
+    + void Release()
+    + void Attach(BeatEvents&)
+    + void Detach(BeatEvents&)
+    + int Spawn(EnemyType, float x, float z)
+    + void Update(float dt, const Player&, const Stage&)
+    + void Draw(SpriteBatch&) const
+    + int DamageCircle(float x, float z, float r, int damage)
+    + int ContactDamage(const Player&) const
+    + int ShotDamage(const Player&)
+    + void KillAll()
+    + void Clear()
+    + int AliveCount() const
+    + int ShotCount() const
+    + int TakeKilledExp()
+    + const EnemyDef& Def(EnemyType) const
+    ' 区分08 で追加：技から使う問い合わせとダメージ
+    + bool FindNearest(float x, float z, float maxDist, int& id, float& ex, float& ez) const
+    + bool EnemyPos(int id, float& x, float& z) const
+    + bool DamageOne(int id, int damage)
+    + int DamageCircleOnce(float x, float z, float r, int damage, std::vector<int>& hitIds)
+    + int DamageSector(float x, float z, float dirX, float dirZ, float range, float halfAngleDeg, int damage, std::vector<int>& hitIds)
+    + void Knockback(float x, float z, float r, float force)
+    + int KillCount() const
+    - void OnBeat(const BeatEvent&)
+    - void OnOffBeat(const BeatEvent&)
+    - void OnBarHead(const BeatEvent&)
+    - std::array<EnemyDef,4> defs_
+    - std::array<SpriteSheet,4> sheets_
+    - SpriteSheet shotSheet_
+    - std::vector<Enemy> enemies_
+    - std::vector<EnemyShot> shots_
+    - std::vector<int> subscriptions_
+    - int nextId_
+    - int maxEnemies_
+    - int killedExp_
+  }
+  class Spawner {
+    + void Configure(const IniFile& enemiesIni)
+    + void Reset()
+    + void Update(double runTime, float dt, const Player&, const Stage&, EnemyManager&, std::mt19937&)
+    + float CurrentRate() const
+    - float rateStart_
+    - float rateEnd_
+    - float rampSec_
+    - float ringRadius_
+    - std::array<float,4> unlockSec_
+    - std::array<float,4> weight_
+    - float accum_
+  }
+}
+
+package skill {
+  ' 区分08 で追加（新規設計）。音高 0=ド〜6=シ が技、長さの段階 0=16分・1=8分・2=4分
+  class SkillParams <<struct>> {
+    + int damage
+    + float radius
+    + float range
+    + float speed
+    + float delayMs
+    + int count
+    + int pierce
+    + float tickMs
+    + float knockback
+    + float halfAngleDeg
+    + static SkillParams FromConfig(const IniFile&, const std::string& section)
+  }
+  enum SkillShape {
+    Strike
+    Projectile
+    Cone
+    Orbit
+    Burst
+    Ring
+    Homing
+  }
+  class SkillEffect <<struct>> {
+    + int pitch
+    + int lengthIndex
+    + SkillShape shape
+    + float x
+    + float z
+    + float vx
+    + float vz
+    + float radius
+    + int damage
+    + float life
+    + float delay
+    + float tickTimer
+    + int targetId
+    + int pierceLeft
+    + std::vector<int> hitIds
+    + bool alive
+  }
+  class SkillSystem {
+    + bool Configure(const IniFile& skillsIni)
+    + bool LoadArt(const IniFile& skillsIni)
+    + void Release()
+    + void Fire(int pitch, int lengthSlots, int stack, double noteSec, const Player&, EnemyManager&)
+    + void Update(float dt, const Player&, EnemyManager&)
+    + void Draw(SpriteBatch&) const
+    + void Clear()
+    + int ActiveCount() const
+    + int FiredCount(int pitch) const
+    + long long DamageDealt(int pitch) const
+    - void FireThunder(...)
+    - void FireFlame(...)
+    - void FireIce(...)
+    - void FireWind(...)
+    - void FireRock(...)
+    - void FireWave(...)
+    - void FireDark(...)
+    - std::array<std::array<SkillParams,3>,7> params_
+    - float stackBonus_
+    - std::array<SpriteSheet,7> sheets_
+    - std::vector<SkillEffect> effects_
+    - std::array<int,7> fired_
+    - std::array<long long,7> damage_
   }
 }
 
@@ -753,5 +950,26 @@ ScorePlayer ..> BeatEvents : Subscribe(Slot)
 ScorePlayer ..> SoundBank : PlayNote
 ScoreView ..> ScorePlayer
 PlaceCheck *-- PlaceResult
+
+' 区分08
+InGameScene *-- SkillSystem : skills_
+SkillSystem *-- SkillParams
+SkillSystem *-- SkillEffect
+SkillEffect --> SkillShape
+ScorePlayer ..> SkillSystem : noteHandler_ 経由で Fire
+SkillSystem ..> EnemyManager : 探す・ダメージ
+SkillSystem ..> Player : 位置と向き
+
+' 区分07
+InGameScene *-- EnemyManager : enemies_
+InGameScene *-- Spawner : spawner_
+EnemyManager *-- EnemyDef
+EnemyManager *-- Enemy
+EnemyManager *-- EnemyShot
+Enemy --> EnemyType
+EnemyManager ..> BeatEvents : Subscribe(OnBeat / OffBeat / BarHead)
+EnemyManager ..> SpriteBatch
+Spawner ..> EnemyManager : Spawn
+InGameScene ..> Player : TryDamage
 
 @enduml
