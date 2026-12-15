@@ -1,7 +1,7 @@
 ﻿// アプリ全体：DxLib の初期化・終了とメインループ。
 // 宣言は recovered/src/App.h に合わせている。
-// まだ無いメンバー（SoundBank sound_）は音のチケットで追加する。
 #pragma once
+#include "audio/SoundBank.h"
 #include "scene/Scene.h"
 #include "scene/SceneManager.h"
 #include "core/Input.h"
@@ -23,5 +23,6 @@ private:
     SceneManager scenes_;  // ctx_ より後に置く（ctx_ を参照するため）
     Input input_;
     LowResScreen screen_;
+    SoundBank sound_;
     bool dxInitialized_;
 };

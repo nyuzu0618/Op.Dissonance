@@ -5,6 +5,7 @@
 #include <string>
 #include <system_error>
 
+#include "audio/BeatTypes.h"
 #include "core/Config.h"
 #include "core/DebugOverlay.h"
 #include "core/DxInclude.h"
@@ -67,6 +68,7 @@ App::App()
 {
     ctx_.input = &input_;
     ctx_.scenes = &scenes_;
+    ctx_.sound = &sound_;
 }
 
 bool App::Init()
@@ -131,6 +133,12 @@ bool App::Init()
 
     CreateUiFont();
 
+    // ---- 音（wav が無ければ仮音源を生成する）
+    if (!sound_.Load(BeatTiming::FromConfig(config))) {
+        ShowError(L"音の準備に失敗しました（log/Log.txt を確認）。");
+        return false;
+    }
+
     input_.ApplyConfig(config);
     g_overlay.SetVisible(config.GetBool("debug", "overlay_default", false));
     scenes_.Request(SceneId::Title);  // 最初のフレームの ApplyPending で切り替わる
@@ -191,6 +199,7 @@ void App::Shutdown()
         DeleteFontToHandle(ctx_.uiFont);
         ctx_.uiFont = -1;
     }
+    sound_.Release();
     if (dxInitialized_) {
         AppLogAdd("App::Shutdown\n");
         DxLib_End();
@@ -207,11 +216,12 @@ void App::HandleSystemKeys()
         g_overlay.Toggle();
     }
     if (input_.KeyPressed(KEY_INPUT_F5)) {
-        // 実行中に変えられる設定（fps・esc_quit・入力）だけ読み直す。ウィンドウ・画面・フォントは再起動が要る。
+        // 実行中に変えられる設定（fps・esc_quit・入力・音量）だけ読み直す。ウィンドウ・画面・フォントは再起動が要る。
         IniFile config;
         if (config.Load(Paths::ConfigFile())) {
             LoadRuntimeSettings(config);
             input_.ApplyConfig(config);
+            sound_.ApplyVolume();
             g_overlay.Notify(L"config.ini を再読み込みしました", 2.0f);
             AppLogAdd("config.ini を再読み込みしました\n");
         } else {
